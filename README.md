@@ -3,6 +3,23 @@
 Remembers what is in your bank so you can look at it from anywhere — in
 whichever bank window you already use, not a window of its own.
 
+For World of Warcraft **1.12** clients: Turtle WoW, Ravencraft, and vanilla
+private servers generally. Nothing in it is server specific.
+
+## Install
+
+Download the zip from [Releases](../../releases), extract it into
+
+```
+World of Warcraft/Interface/AddOns/
+```
+
+so that you end up with `Interface/AddOns/Stash/Stash.toc`, and restart the
+game. No dependencies.
+
+Visit a bank once so there is something to remember, then click the minimap
+button (or `/stash`) from anywhere.
+
 ## The idea
 
 Bank contents are only readable while you are standing at a bank, so Stash
@@ -148,6 +165,20 @@ So after an update that adds a file, exit to desktop and start the game again.
 Stash checks its own modules at login and says so if any are missing, and falls
 back to the default bank window rather than erroring.
 
+## Compatibility
+
+Everything it calls is stock 1.12 client and FrameXML — the container and
+inventory getters, `BankButtonIDToInvSlotID`, `ContainerIDToInventoryID`, the
+`BankFrame*` widgets, `GameTooltip:Set*`. No SuperWoW, no nampower, no server
+specific API, no addon dependencies. So it runs on any 1.12 client.
+
+It will **not** work on Classic Era (1.14+), which dropped the `this`/`event`
+handler model and moved containers to `C_Container`. TBC and WotLK clients
+would likely need little more than a `## Interface` bump, but that is untested.
+
+The guild bank half is feature detected at runtime and stays dormant on clients
+without one — see above.
+
 ## Limits
 
 - Only the bank is cached. Bags and equipped items are live anyway.
@@ -155,3 +186,7 @@ back to the default bank window rather than erroring.
 - Items cannot be moved in the cached view — it is a picture, not the bank.
 - Every FrameXML call is guarded, so a client that names its bank internals
   differently degrades to "nothing repaints" instead of throwing errors.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
