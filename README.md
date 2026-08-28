@@ -138,6 +138,16 @@ reads the container API on demand it already works.
 | `guildbank.lua` | the same for the guild bank, if the client has one |
 | `minimap.lua` | the button |
 
+## Installing an update
+
+Vanilla enumerates an addon's files when the **client starts**. `/reload` re-runs
+the list it already has, so an edited file comes back but a *newly added* one
+stays missing — the addon then runs half-loaded.
+
+So after an update that adds a file, exit to desktop and start the game again.
+Stash checks its own modules at login and says so if any are missing, and falls
+back to the default bank window rather than erroring.
+
 ## Limits
 
 - Only the bank is cached. Bags and equipped items are live anyway.

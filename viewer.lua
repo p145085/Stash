@@ -9,6 +9,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.viewer = true
+
 local pairs, ipairs = pairs, ipairs
 local getn = table.getn
 
@@ -104,13 +106,64 @@ end
 -- the cached view
 -- --------------------------------------------------------------------------
 
+-- backends.lua is a separate file, and vanilla only enumerates an addon's files
+-- when the client starts: a newly added one is missing until a full restart,
+-- even though /reload brings back the edited ones. Rather than blowing up on a
+-- half loaded addon, fall back to Blizzard's frame and say what happened.
+local warned
+
+local function FallbackBackend()
+  if not warned then
+    Stash:Error("backends.lua is not loaded, falling back to the default bank window.")
+    Stash:Error("exit the game completely and start it again - /reload does not pick up newly added addon files.")
+    warned = true
+  end
+
+  if not BankFrame then
+    return nil
+  end
+
+  Stash:HookClose(BankFrame)
+
+  return {
+    name = "blizzard",
+    label = "Blizzard BankFrame",
+    isopen = function()
+      return BankFrame:IsShown() and true or nil
+    end,
+    open = function()
+      if ShowUIPanel then
+        ShowUIPanel(BankFrame)
+      else
+        BankFrame:Show()
+      end
+    end,
+    close = function()
+      if HideUIPanel then
+        HideUIPanel(BankFrame)
+      else
+        BankFrame:Hide()
+      end
+    end,
+    refresh = function()
+      Stash:RefreshBankFrame()
+    end,
+  }
+end
+
 function Stash:ShowBank(name)
   if Stash:AtBank() then
     Stash:Print("you are standing at your bank - that is the real thing.")
     return
   end
 
-  local backend = Stash:GetBackend()
+  local backend
+  if Stash.GetBackend then
+    backend = Stash:GetBackend()
+  else
+    backend = FallbackBackend()
+  end
+
   if not backend then
     Stash:Error("no bank window available on this client.")
     return

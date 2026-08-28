@@ -16,6 +16,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.tooltip = true
+
 local strfind, strsub = strfind, strsub
 
 -- Vanilla's SetHyperlink is happiest with the bare "item:id:ench:suffix:unique"

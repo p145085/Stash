@@ -6,6 +6,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.cache = true
+
 local pairs = pairs
 local getn = table.getn
 

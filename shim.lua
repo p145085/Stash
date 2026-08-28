@@ -14,6 +14,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.shim = true
+
 local pairs = pairs
 
 -- invSlot -> generic bank slot index, e.g. inventory 40 is bank slot 2

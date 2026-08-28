@@ -12,6 +12,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.guildbank = true
+
 local pairs, ipairs = pairs, ipairs
 local getn = table.getn
 

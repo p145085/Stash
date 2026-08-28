@@ -5,6 +5,8 @@
 
 -----------------------------------------------------------------------------]]
 
+Stash.modules.minimap = true
+
 local RADIUS = 80
 local DEFAULT_ANGLE = 205
 

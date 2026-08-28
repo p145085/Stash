@@ -26,6 +26,13 @@
 
 Stash = {}
 
+-- Every file registers itself here. Vanilla only enumerates an addon's files
+-- when the client starts, so a newly added file stays missing until a full
+-- restart even though /reload brings back the edited ones. Checking at login
+-- turns that silent half-load into a message that says what to do.
+Stash.modules = {}
+Stash.required = { "cache", "shim", "tooltip", "backends", "viewer", "minimap" }
+
 local pairs, ipairs = pairs, ipairs
 local getn, sort = table.getn, table.sort
 
@@ -140,6 +147,41 @@ function Stash:CountItems(name)
   return items, slots
 end
 
+-- Chains a frame's OnHide so leaving the window leaves the cached view too.
+-- 1.12 has no HookScript, so the old handler is called by hand. Lives here
+-- rather than in backends.lua because the fallback path needs it too.
+function Stash:HookClose(frame)
+  if not frame or frame.stashhooked then
+    return
+  end
+
+  local orig = frame:GetScript("OnHide")
+  frame:SetScript("OnHide", function()
+    if orig then
+      orig()
+    end
+    Stash:EndOffline()
+  end)
+
+  frame.stashhooked = true
+end
+
+function Stash:CheckModules()
+  local missing = {}
+  for _, name in ipairs(Stash.required) do
+    if not Stash.modules[name] then
+      missing[getn(missing) + 1] = name .. ".lua"
+    end
+  end
+
+  if getn(missing) > 0 then
+    Stash:Error("these files did not load: " .. table.concat(missing, ", "))
+    Stash:Error("exit the game completely and start it again - /reload does not pick up newly added addon files.")
+  end
+
+  return getn(missing) == 0
+end
+
 -- --------------------------------------------------------------------------
 -- slash commands
 -- --------------------------------------------------------------------------
@@ -235,5 +277,6 @@ init:SetScript("OnEvent", function()
 
   if event == "PLAYER_LOGIN" then
     Stash:CaptureMoney()
+    Stash:CheckModules()
   end
 end)

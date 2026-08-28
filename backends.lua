@@ -28,6 +28,7 @@
 local pairs, ipairs = pairs, ipairs
 local getn, sort = table.getn, table.sort
 
+Stash.modules.backends = true
 Stash.backends = {}
 
 function Stash:RegisterBackend(def)
@@ -35,24 +36,6 @@ function Stash:RegisterBackend(def)
     return
   end
   Stash.backends[def.name] = def
-end
-
--- Chains a frame's OnHide so leaving the window leaves the cached view too.
--- 1.12 has no HookScript, so the old handler is called by hand.
-function Stash:HookClose(frame)
-  if not frame or frame.stashhooked then
-    return
-  end
-
-  local orig = frame:GetScript("OnHide")
-  frame:SetScript("OnHide", function()
-    if orig then
-      orig()
-    end
-    Stash:EndOffline()
-  end)
-
-  frame.stashhooked = true
 end
 
 -- The backend in use: whatever was pinned with /stash ui, else the best one
