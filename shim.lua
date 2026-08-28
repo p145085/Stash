@@ -43,6 +43,9 @@ end
 
 BuildInventoryMaps()
 
+-- tooltip.lua needs the same lookups
+Stash.invmaps = { bankslot = bankslot_by_inv, bankbag = bankbag_by_inv }
+
 -- --------------------------------------------------------------------------
 -- predicates
 -- --------------------------------------------------------------------------

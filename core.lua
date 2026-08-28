@@ -3,18 +3,22 @@
   Remembers what is in your bank (and guild bank, where the client has one) so
   you can look at it from anywhere.
 
-  The contents are replayed through Blizzard's own BankFrame rather than a
-  custom window. That is done by wrapping the container and inventory API: while
-  the offline view is up, GetContainerItemInfo and friends answer from the cache
-  for bank containers. Blizzard's frame reads those functions, so it renders the
-  cache without knowing anything about this addon - and so does any other bag
-  addon that asks the same questions.
+  Nothing here draws a bank. The cached contents are poured into whichever bank
+  window you already use - Blizzard's BankFrame, Bagnon's Banknon, anything else
+  registered as a backend - so the cached bank looks exactly like the real one.
+
+  For windows that have no cache of their own, the data reaches them by wrapping
+  the container and inventory API: while the cached view is up,
+  GetContainerItemInfo and friends answer from the cache for bank containers.
+  Any bag addon asking the usual questions therefore sees it too.
 
   Files
     core.lua       saved variables, shared helpers, slash commands
     cache.lua      captures the bank when it is opened, changed and closed
     shim.lua       the container/inventory API wrappers
-    viewer.lua     turns the offline view on and off, drives BankFrame
+    tooltip.lua    the same for GameTooltip, which reads slots inside the client
+    backends.lua   the bank windows that can be opened, and picking between them
+    viewer.lua     turns the cached view on and off
     guildbank.lua  the same for the guild bank, if this client has one
     minimap.lua    the button
 
@@ -158,6 +162,8 @@ SlashCmdList["STASH"] = function(msg)
       local items, slots = Stash:CountItems(name)
       Stash:Print(name .. ": |cff33ff33" .. items .. "|r items in " .. slots .. " slots")
     end
+  elseif cmd == "ui" then
+    Stash:SetBackendCommand(rest)
   elseif cmd == "probe" then
     Stash:ProbeGuildBank()
   elseif cmd == "reset" then
@@ -170,8 +176,46 @@ SlashCmdList["STASH"] = function(msg)
     Stash:Print("  |cffffcc00/stash bank <name>|r - show another character's cached bank")
     Stash:Print("  |cffffcc00/stash guild|r - show the cached guild bank")
     Stash:Print("  |cffffcc00/stash list|r - what is cached")
+    Stash:Print("  |cffffcc00/stash ui|r - choose which bank window to open")
     Stash:Print("  |cffffcc00/stash probe|r - report this client's guild bank support")
     Stash:Print("  |cffffcc00/stash reset|r - wipe the cache")
+  end
+end
+
+-- Picks which bag addon's bank window the cached view uses. With no argument
+-- it reports what is available and which one is in use.
+function Stash:SetBackendCommand(name)
+  local current = Stash:GetBackend()
+
+  if name == "" then
+    Stash:Print("bank window: |cff33ff33" .. (current and current.label or "none") .. "|r"
+      .. (StashDB.ui and " (pinned)" or " (auto)"))
+    for _, available in ipairs(Stash:ListBackends()) do
+      local backend = Stash.backends[available]
+      local state = backend.detect() and "|cff33ff33loaded|r" or "|cff888888not loaded|r"
+      Stash:Print("  |cffffcc00" .. available .. "|r - " .. backend.label .. ", " .. state)
+    end
+    Stash:Print("use |cffffcc00/stash ui <name>|r, or |cffffcc00/stash ui auto|r to pick automatically.")
+    return
+  end
+
+  if name == "auto" then
+    StashDB.ui = nil
+    local picked = Stash:GetBackend()
+    Stash:Print("bank window: automatic (" .. (picked and picked.label or "none") .. ").")
+    return
+  end
+
+  if not Stash.backends[name] then
+    Stash:Error("no bank window called '" .. name .. "'. Try |cffffcc00/stash ui|r.")
+    return
+  end
+
+  StashDB.ui = name
+  Stash:Print("bank window pinned to " .. Stash.backends[name].label .. ".")
+
+  if not Stash.backends[name].detect() then
+    Stash:Print("|cffff5555that addon is not loaded right now; falling back until it is.|r")
   end
 end
 

@@ -1,7 +1,7 @@
 # Stash
 
-Remembers what is in your bank so you can look at it from anywhere — through
-Blizzard's own bank window, not a window of its own.
+Remembers what is in your bank so you can look at it from anywhere — in
+whichever bank window you already use, not a window of its own.
 
 ## The idea
 
@@ -32,12 +32,50 @@ The wrappers check a flag rather than being installed and removed, so they are
 inert when the view is closed and an error can never strand the game answering
 from stale data.
 
-Two details worth knowing:
+### Tooltips
+
+Drawing the slots is not enough to explain them. `GameTooltip:SetBagItem` and
+`GameTooltip:SetInventoryItem` resolve the slot *inside the client*, so they
+never reach the Lua functions above and come up empty away from the bank. Both
+are therefore replaced too, and build the tooltip from the stored item link when
+the slot is a cached bank slot. That covers Blizzard's bank buttons, Bagnon
+(which calls `SetInventoryItem` for bank slots), and anything else going through
+the normal calls.
+
+The link has to be in the client's item cache for the tooltip to fill in — an
+item the client has never seen this session may come up bare. That is a vanilla
+limitation, not something the addon can work around.
+
+Two more details worth knowing:
 
 - Hiding `BankFrame` normally calls `CloseBankFrame()`, which talks to a bank
   you are not standing at. That is swallowed while the cached view is up.
 - Opening a real bank immediately drops the cached view, so you never see a
   copy in front of the live window.
+
+## Which window opens
+
+Showing Blizzard's `BankFrame` is only right when that is what you see at a real
+bank. A *backend* describes somebody else's bank window, and the highest
+priority one that is actually loaded wins:
+
+| Backend | Window | Notes |
+| --- | --- | --- |
+| `bagnon` | Bagnon's Banknon | Bagnon keeps its own bank cache and shows that; Stash just opens it |
+| `blizzard` | `BankFrame` | the fallback, and correct for bag addons that replace the bags but not the bank |
+
+**EngInventory has no bank window at all** — it replaces the bags and leaves the
+bank to Blizzard — so `blizzard` is what its users see at a real bank too, and
+what Stash opens.
+
+`/stash ui` shows what is available, `/stash ui <name>` pins one, `/stash ui
+auto` goes back to picking automatically.
+
+A backend that keeps its own cache gets the API diversion switched off while it
+is in use, so the screen only ever has one source of truth on it.
+
+Adding one for another bag addon is a few lines — see the header of
+`backends.lua`.
 
 ## Use
 
@@ -53,6 +91,7 @@ Two details worth knowing:
 | `/stash bank <name>` | show another character's cached bank |
 | `/stash guild` | show the cached guild bank |
 | `/stash list` | what is cached |
+| `/stash ui` | choose which bank window to open |
 | `/stash probe` | report this client's guild bank support |
 | `/stash reset` | wipe the cache |
 
@@ -75,10 +114,12 @@ by diverting `GetGuildBankItemInfo` and friends the same way.
 ## For other addons
 
 ```lua
-Stash.offline          -- true while the cached bank view is open
-Stash.viewing          -- which character is being shown
+Stash.viewing          -- character being shown, nil when the view is closed
+Stash.offline          -- true while the API is being diverted to the cache
+Stash.backend          -- the backend showing it
 Stash.gboffline        -- same for the guild bank
 table.insert(Stash.callbacks, function(state, name) end)  -- "open" / "close"
+Stash:RegisterBackend({ ... })                            -- add a bank window
 ```
 
 Repainting on `open` is only needed if your frame caches item data itself; if it
@@ -91,7 +132,9 @@ reads the container API on demand it already works.
 | `core.lua` | saved variables, shared helpers, slash commands |
 | `cache.lua` | captures the bank on open, change and close |
 | `shim.lua` | the container/inventory API wrappers |
-| `viewer.lua` | offline mode on/off, drives `BankFrame` |
+| `tooltip.lua` | the same for `GameTooltip`, which resolves slots in the client |
+| `backends.lua` | the bank windows that can be opened, and picking between them |
+| `viewer.lua` | turns the cached view on and off |
 | `guildbank.lua` | the same for the guild bank, if the client has one |
 | `minimap.lua` | the button |
 

@@ -1,6 +1,6 @@
 ## Interface: 11200
 ## Title: Stash
-## Notes: Remembers your bank and guild bank so you can open them anywhere, through Blizzard's own frames.
+## Notes: Remembers your bank and guild bank so you can open them anywhere, in whichever bank window you already use.
 ## Author: emil
 ## Version: 1.0.0
 ## SavedVariables: StashDB
@@ -8,6 +8,8 @@
 core.lua
 cache.lua
 shim.lua
+tooltip.lua
+backends.lua
 viewer.lua
 guildbank.lua
 minimap.lua

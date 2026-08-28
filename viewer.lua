@@ -1,18 +1,19 @@
 --[[ Stash / viewer ------------------------------------------------------------
 
-  Turns the offline view on and off and repaints Blizzard's BankFrame.
+  Turns the cached view on and off.
 
-  No custom window is involved: the frame is the game's own, the data reaches it
-  through the wrappers in shim.lua, and every FrameXML call below is guarded so
-  a client that names things differently degrades instead of erroring.
+  The window itself belongs to whichever backend is active (see backends.lua) -
+  Blizzard's BankFrame, Bagnon's Banknon, or anything else registered. This file
+  only decides what to show, asks the backend to open it, and makes sure leaving
+  the window leaves the cached view.
 
 -----------------------------------------------------------------------------]]
 
 local pairs, ipairs = pairs, ipairs
 local getn = table.getn
 
--- Other addons can register here to find out when the offline view opens or
--- closes, e.g. to repaint their own bag windows.
+-- Other addons can register here to find out when the cached view opens or
+-- closes, e.g. to repaint a frame that caches item data itself.
 Stash.callbacks = {}
 
 local function Fire(state)
@@ -25,7 +26,7 @@ end
 -- helpers
 -- --------------------------------------------------------------------------
 
--- Case insensitive lookup so "/stash bank ana" finds "Ana".
+-- Case insensitive so "/stash bank ana" finds "Ana".
 local function ResolveName(name)
   if not name or name == "" then
     return UnitName("player")
@@ -57,7 +58,7 @@ local function Ago(stamp)
 end
 
 -- --------------------------------------------------------------------------
--- repaint
+-- repaint (Blizzard backend)
 -- --------------------------------------------------------------------------
 
 function Stash:RefreshBankFrame()
@@ -91,7 +92,7 @@ function Stash:RefreshBankFrame()
 
   -- Say whose bank this is, and that it is a copy rather than the real thing.
   if BankFrameTitleText then
-    if Stash.offline then
+    if Stash.viewing then
       BankFrameTitleText:SetText(Stash.viewing .. " |cffffcc00(cached)|r")
     else
       BankFrameTitleText:SetText(UnitName("player"))
@@ -100,7 +101,7 @@ function Stash:RefreshBankFrame()
 end
 
 -- --------------------------------------------------------------------------
--- offline mode
+-- the cached view
 -- --------------------------------------------------------------------------
 
 function Stash:ShowBank(name)
@@ -109,9 +110,15 @@ function Stash:ShowBank(name)
     return
   end
 
+  local backend = Stash:GetBackend()
+  if not backend then
+    Stash:Error("no bank window available on this client.")
+    return
+  end
+
   -- clicking again closes it
-  if Stash.offline and BankFrame and BankFrame:IsShown() then
-    HideUIPanel(BankFrame)
+  if Stash.viewing and backend.isopen() then
+    backend.close()
     return
   end
 
@@ -127,53 +134,50 @@ function Stash:ShowBank(name)
     return
   end
 
-  if not BankFrame then
-    Stash:Error("BankFrame is missing; this client does not provide the default bank UI.")
-    return
-  end
-
   Stash.viewing = target
-  Stash.offline = true
+  Stash.backend = backend
 
-  if ShowUIPanel then
-    ShowUIPanel(BankFrame)
-  else
-    BankFrame:Show()
+  -- A backend with its own cache shows that; diverting the API underneath it
+  -- would only give the screen two disagreeing sources.
+  Stash.offline = not backend.ownscache and true or nil
+
+  -- The frame may belong to an addon that was not loaded at PLAYER_LOGIN.
+  if backend.install then
+    backend.install()
   end
 
-  Stash:RefreshBankFrame()
+  backend.open()
+
+  if backend.refresh then
+    backend.refresh()
+  end
+
   Fire("open")
 
-  local items = Stash:CountItems(target)
-  Stash:Print(target .. "'s bank: |cff33ff33" .. items .. "|r items, saved " .. Ago(char.updated) .. ".")
+  if backend.ownscache then
+    Stash:Print(backend.label .. " keeps its own copy of the bank - showing that.")
+  else
+    local items = Stash:CountItems(target)
+    Stash:Print(target .. "'s bank: |cff33ff33" .. items .. "|r items, saved " .. Ago(char.updated) .. ".")
+  end
 end
 
--- Leaves the offline view. Never hides the frame itself - it is called from the
--- frame's own OnHide, and from BANKFRAME_OPENED when a real bank takes over.
+-- Leaves the cached view. Never closes the window itself - it is called from
+-- the window's own OnHide, and from BANKFRAME_OPENED when a real bank arrives.
 function Stash:EndOffline()
-  if not Stash.offline then
+  if not Stash.viewing then
     return
   end
+
+  local backend = Stash.backend
 
   Stash.offline = nil
   Stash.viewing = nil
+  Stash.backend = nil
 
-  Stash:RefreshBankFrame()
+  if backend and backend.refresh then
+    backend.refresh()
+  end
+
   Fire("close")
-end
-
--- --------------------------------------------------------------------------
--- frame hook
--- --------------------------------------------------------------------------
-
--- FrameXML is loaded before addons, so BankFrame already exists here. Chain the
--- existing handler rather than replacing it; 1.12 has no HookScript.
-if BankFrame then
-  local origOnHide = BankFrame:GetScript("OnHide")
-  BankFrame:SetScript("OnHide", function()
-    if origOnHide then
-      origOnHide()
-    end
-    Stash:EndOffline()
-  end)
 end
