@@ -36,7 +36,7 @@ Stash.required = { "cache", "shim", "tooltip", "backends", "viewer", "minimap" }
 local pairs, ipairs = pairs, ipairs
 local getn, sort = table.getn, table.sort
 
-Stash.version = "1.0.0"
+Stash.version = "1.0.1"
 
 -- Containers that make up the bank. -1 is the bank window itself, and the
 -- purchasable bank bags follow it starting at 5.

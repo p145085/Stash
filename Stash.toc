@@ -2,7 +2,7 @@
 ## Title: Stash
 ## Notes: Remembers your bank and guild bank so you can open them anywhere, in whichever bank window you already use.
 ## Author: emil
-## Version: 1.0.0
+## Version: 1.0.1
 ## SavedVariables: StashDB
 
 core.lua
