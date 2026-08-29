@@ -63,33 +63,100 @@ end
 -- repaint (Blizzard backend)
 -- --------------------------------------------------------------------------
 
+-- How many buttons the bank window actually has. Counting them beats trusting
+-- a constant: this client draws 28 item buttons and 7 bag buttons where stock
+-- 1.12 has 24 and 6.
+local function CountButtons(prefix, fallback)
+  local found = 0
+  while getglobal(prefix .. (found + 1)) do
+    found = found + 1
+    if found > 64 then
+      break
+    end
+  end
+  return found > 0 and found or fallback
+end
+
+-- Paints one bank button from a texture and a stack size.
+--
+-- BankFrameItemButton_Update would normally do this, but it cannot be relied on
+-- here: it does not exist on every 1.12 derived client, and a guarded call that
+-- silently does nothing leaves whatever the buttons last had on them. That is
+-- invisible right after a real bank visit, when the buttons are already painted,
+-- and shows up as an empty window on a fresh login. So the icon and the count
+-- are set directly, using the <name>IconTexture / <name>Count anatomy every
+-- other bag addon on this client relies on.
+local function PaintButton(name, texture, count)
+  local icon = getglobal(name .. "IconTexture")
+  if icon then
+    if texture then
+      icon:SetTexture(texture)
+      icon:Show()
+    else
+      icon:SetTexture(nil)
+      icon:Hide()
+    end
+  end
+
+  local text = getglobal(name .. "Count")
+  if text then
+    if count and count > 1 then
+      text:SetText(count)
+      text:Show()
+    else
+      text:SetText("")
+      text:Hide()
+    end
+  end
+end
+
 function Stash:RefreshBankFrame()
   if not BankFrame or not BankFrame:IsShown() then
     return
   end
 
-  if BankFrameItemButton_Update then
-    for slot = 1, (NUM_BANKGENERIC_SLOTS or 24) do
-      local button = getglobal("BankFrameItem" .. slot)
-      if button then
-        BankFrameItemButton_Update(button)
-      end
-    end
+  local slots = GetContainerNumSlots(Stash.BANK_CONTAINER) or 0
 
-    for bag = 1, (NUM_BANKBAGSLOTS or 6) do
-      local button = getglobal("BankFrameBag" .. bag)
-      if button then
-        BankFrameItemButton_Update(button)
+  -- Both reads below go through the wrappers in shim.lua, so this paints the
+  -- cache while the cached view is up and the live bank the rest of the time.
+  for slot = 1, CountButtons("BankFrameItem", NUM_BANKGENERIC_SLOTS or 24) do
+    local name = "BankFrameItem" .. slot
+    local button = getglobal(name)
+
+    if button then
+      if BankFrameItemButton_Update then
+        pcall(BankFrameItemButton_Update, button)
       end
+
+      local texture, count
+      if slot <= slots then
+        texture, count = GetContainerItemInfo(Stash.BANK_CONTAINER, slot)
+      end
+      PaintButton(name, texture, count)
+    end
+  end
+
+  for index = 1, CountButtons("BankFrameBag", NUM_BANKBAGSLOTS or 6) do
+    local name = "BankFrameBag" .. index
+    local button = getglobal(name)
+
+    if button then
+      if BankFrameItemButton_Update then
+        pcall(BankFrameItemButton_Update, button)
+      end
+
+      local bag = Stash.FIRST_BANK_BAG + index - 1
+      local inventory = ContainerIDToInventoryID and ContainerIDToInventoryID(bag)
+      PaintButton(name, inventory and GetInventoryItemTexture("player", inventory), nil)
     end
   end
 
   if UpdateBagSlotStatus then
-    UpdateBagSlotStatus()
+    pcall(UpdateBagSlotStatus)
   end
 
   if BankFrame_UpdateCooldowns then
-    BankFrame_UpdateCooldowns()
+    pcall(BankFrame_UpdateCooldowns)
   end
 
   -- Say whose bank this is, and that it is a copy rather than the real thing.

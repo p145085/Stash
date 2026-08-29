@@ -184,8 +184,9 @@ without one — see above.
 - Only the bank is cached. Bags and equipped items are live anyway.
 - The copy is as fresh as your last visit; nothing updates it from a distance.
 - Items cannot be moved in the cached view — it is a picture, not the bank.
-- Every FrameXML call is guarded, so a client that names its bank internals
-  differently degrades to "nothing repaints" instead of throwing errors.
+- The bank buttons are painted directly rather than through
+  `BankFrameItemButton_Update`, which does not exist on every 1.12 derived
+  client. Everything else in FrameXML is called only when present.
 
 ## License
 

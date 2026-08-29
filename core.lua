@@ -38,13 +38,37 @@ local getn, sort = table.getn, table.sort
 
 Stash.version = "1.0.0"
 
--- Containers that make up the bank. -1 is the bank window itself, 5 to 10 are
--- the six purchasable bank bags.
+-- Containers that make up the bank. -1 is the bank window itself, and the
+-- purchasable bank bags follow it starting at 5.
+--
+-- Stock 1.12 has six of them, but derived clients do not all agree - this one
+-- draws seven bag buttons. FrameXML is loaded before addons, so counting the
+-- buttons the client actually has is more reliable than trusting a constant.
 Stash.BANK_CONTAINER = -1
 Stash.FIRST_BANK_BAG = 5
-Stash.LAST_BANK_BAG = 10
 
-Stash.bankbags = { [-1] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true }
+local function CountBankBags()
+  local buttons = 0
+  while getglobal("BankFrameBag" .. (buttons + 1)) do
+    buttons = buttons + 1
+    if buttons > 24 then
+      break
+    end
+  end
+
+  local declared = NUM_BANKBAGSLOTS or 0
+  local count = buttons > declared and buttons or declared
+
+  return count > 0 and count or 6
+end
+
+Stash.NUM_BANK_BAGS = CountBankBags()
+Stash.LAST_BANK_BAG = Stash.FIRST_BANK_BAG + Stash.NUM_BANK_BAGS - 1
+
+Stash.bankbags = { [Stash.BANK_CONTAINER] = true }
+for bag = Stash.FIRST_BANK_BAG, Stash.LAST_BANK_BAG do
+  Stash.bankbags[bag] = true
+end
 
 -- --------------------------------------------------------------------------
 -- saved variables
@@ -57,10 +81,17 @@ function Stash:InitDB()
     StashDB = { version = DBVERSION, realms = {} }
   end
 
+  -- There is no player unit yet while addons are loading, so both of these can
+  -- come back nil at ADDON_LOADED. Indexing a table with nil is an error, so
+  -- leave the database alone and let the PLAYER_LOGIN pass finish the job.
   local realm = GetRealmName()
+  local player = UnitName("player")
+  if not realm or realm == "" or not player or player == "" then
+    return nil
+  end
+
   StashDB.realms[realm] = StashDB.realms[realm] or { chars = {}, guilds = {} }
 
-  local player = UnitName("player")
   local chars = StashDB.realms[realm].chars
   if not chars[player] then
     chars[player] = { containers = {} }
